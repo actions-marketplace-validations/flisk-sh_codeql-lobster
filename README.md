@@ -23,7 +23,13 @@ There is no Lobster parser. A lexer skips comments and reads strings, so text in
 
 ## Use it in a repository
 
-Add a job that checks out your repository and runs the action, pinned to a full commit SHA:
+Add a job that checks out your repository and runs the action, pinned to a full commit SHA. A tag can be moved to other code later, so use the SHA even though the Marketplace's "Use latest version" button offers the tag. Get the SHA of the latest release with:
+
+```bash
+gh api "repos/flisk-sh/codeql-lobster/commits/$(gh release view -R flisk-sh/codeql-lobster --json tagName --jq .tagName)" --jq .sha
+```
+
+Then pin it, with that release's tag as a comment:
 
 ```yaml
 name: 🔬 Lobster
@@ -46,7 +52,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - uses: flisk-sh/codeql-lobster@<full commit SHA>
+      - uses: flisk-sh/codeql-lobster@<full commit SHA> # vX.Y.Z
 ```
 
 Inputs:
@@ -54,6 +60,8 @@ Inputs:
 - `patterns`: space-separated globs. Default `**/*.lobster`.
 - `category`: SARIF category in Code scanning. Default `/language:lobster`.
 - `fail-on-findings`: set to `"true"` to fail the step on any result. Default `"false"`, report only.
+
+If no files match `patterns`, the analyzer logs a warning and writes an empty SARIF report. The scan still succeeds.
 
 ## Run it locally
 
@@ -64,15 +72,15 @@ python3 -m unittest tests.test_rules -v
 
 Python 3.9 or newer is enough. There are no dependencies.
 
+`--root` must point to an existing directory. If it names a missing path or a file, the CLI exits with status 2 before writing a report.
+
 ## Status
 
-Early. The rule set is small, each rule has tests, and the rules come from the standard library docs at [aardappel/lobster](https://github.com/aardappel/lobster). The action has not yet run from a caller on GitHub.
+Early. The rule set is small, each rule has tests, and the rules come from the standard library docs at [aardappel/lobster](https://github.com/aardappel/lobster). The action runs on GitHub in this repository's self test, on the fixtures, but not yet from another repository.
 
 ## Releasing
 
-1. Bump `TOOL_VERSION` in `lobster_analyze.py` and merge it to `main`.
-2. Tag the merge commit `vX.Y.Z` (matching `TOOL_VERSION`) and push the tag. The release workflow checks the tag, runs the tests and creates the GitHub release with generated notes.
-3. Open the created release, choose Edit, and tick "Publish this Action to the GitHub Marketplace". GitHub only allows this from the release page, after accepting the Marketplace terms, so the workflow cannot do it.
+Releases are automatic. When a merge to `main` changes `lobster_analyze.py` or `action.yml`, 🚀 Release picks the next version from the conventional commits since the last tag (`fix` is a patch, `feat` a minor), writes it into `TOOL_VERSION` in a commit that only the new tag points at, runs the tests, and creates the tag and GitHub release. The Marketplace listing follows the latest release by itself. To choose a bigger version, raise `TOOL_VERSION` on `main`.
 
 ## License
 
